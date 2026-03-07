@@ -1,9 +1,23 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <Description>GitHub Copilot SDK abstraction layer for AI.Port, enabling developers to build AI agents using GitHub's Copilot infrastructure.</Description>
+    <PackageTags>ai;agents;github;copilot;sdk</PackageTags>
+    <!-- Disable implicit AI abstractions from .NET 10 to avoid conflict with SDK -->
+    <DisableImplicitMicrosoftExtensionsAIAbstractionsReference>true</DisableImplicitMicrosoftExtensionsAIAbstractionsReference>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AI.Port.Abstractions\AI.Port.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GitHub.Copilot.SDK" />
+  </ItemGroup>
 
 </Project>

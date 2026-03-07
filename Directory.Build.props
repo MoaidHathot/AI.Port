@@ -1,0 +1,35 @@
+<Project>
+
+  <!-- Shared build properties for all projects -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Namespace prefix - automatically set RootNamespace based on project name -->
+  <PropertyGroup>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Shared NuGet package properties for publishable packages -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <Authors>AI.Port Contributors</Authors>
+    <Company>AI.Port</Company>
+    <Product>AI.Port</Product>
+    <Copyright>Copyright (c) AI.Port Contributors</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/AI-Port</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/AI-Port/AI.Port</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/playground/">
+    <Project Path="playground/AI.Port.Playground/AI.Port.Playground.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/BasicChat/BasicChat.csproj" />
+    <Project Path="samples/StreamingChat/StreamingChat.csproj" />
+    <Project Path="samples/ToolUsage/ToolUsage.csproj" />
+    <Project Path="samples/SessionManagement/SessionManagement.csproj" />
+    <Project Path="samples/EventHandling/EventHandling.csproj" />
+    <Project Path="samples/LifecycleHooks/LifecycleHooks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/AI.Port.Abstractions/AI.Port.Abstractions.csproj" />
+    <Project Path="src/AI.Port.Github.SDK/AI.Port.Github.SDK.csproj" />
+  </Folder>
+</Solution>

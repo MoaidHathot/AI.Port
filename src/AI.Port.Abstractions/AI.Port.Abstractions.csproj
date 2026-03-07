@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- This project inherits common properties from Directory.Build.props -->
+
+</Project>

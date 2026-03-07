@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- Central Package Management -->
+  <!-- Add package versions here as they are added to the solution -->
+  <!-- Usage in csproj: <PackageReference Include="PackageName" /> (no Version needed) -->
+
+  <ItemGroup>
+    <PackageVersion Include="GitHub.Copilot.SDK" Version="0.1.30" />
+  </ItemGroup>
+
+  <!-- Test packages -->
+  <ItemGroup>
+    <!-- <PackageVersion Include="xunit" Version="2.9.0" /> -->
+    <!-- <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" /> -->
+    <!-- <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.11.0" /> -->
+    <!-- <PackageVersion Include="FluentAssertions" Version="6.12.0" /> -->
+    <!-- <PackageVersion Include="Moq" Version="4.20.70" /> -->
+  </ItemGroup>
+
+</Project>
