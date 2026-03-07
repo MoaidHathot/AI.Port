@@ -159,6 +159,10 @@ public sealed class GitHubCopilotAIPort : IAIPort
             config.McpServers = BuildMcpServers(agent.McpServers);
         }
 
+        // Configure permission handler (required by SDK)
+        // Default to approving all permissions; users can override via hooks
+        config.OnPermissionRequest = PermissionHandler.ApproveAll;
+
         return config;
     }
 

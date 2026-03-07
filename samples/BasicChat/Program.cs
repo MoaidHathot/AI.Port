@@ -14,7 +14,7 @@ var factory = new GitHubCopilotAIPortFactory();
 await using var port = await factory.CreateAsync(config => config
     .UseGitHubAuthentication()
     .AddAgent("assistant", agent => agent
-        .WithModel("gpt-4o")
+        .WithModel("claude-opus-4.6")
         .WithSystemMessage("You are a helpful assistant. Keep your responses concise and informative.")
     )
 );

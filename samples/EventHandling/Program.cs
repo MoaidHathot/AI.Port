@@ -27,7 +27,7 @@ await using var port = await factory.CreateAsync(config => config
         "Converts text to uppercase"
     )
     .AddAgent("assistant", agent => agent
-        .WithModel("gpt-4o")
+        .WithModel("claude-opus-4.6")
         .WithStreaming()
         .WithSystemMessage("You are a helpful assistant. Use the available tools when appropriate.")
     )

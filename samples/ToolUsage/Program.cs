@@ -43,7 +43,7 @@ await using var port = await factory.CreateAsync(config => config
 
     // Configure agent with access to tools
     .AddAgent("assistant", agent => agent
-        .WithModel("gpt-4o")
+        .WithModel("claude-opus-4.6")
         .WithStreaming()
         .WithSystemMessage("""
             You are a helpful assistant with access to various tools.

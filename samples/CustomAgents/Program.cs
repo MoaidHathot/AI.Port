@@ -86,7 +86,7 @@ await using var port = await factory.CreateAsync(config => config
 
     // Configure the main agent with custom sub-agents
     .AddAgent("assistant", agent => agent
-        .WithModel("gpt-4o")
+        .WithModel("claude-opus-4.6")
         .WithStreaming()
         .WithSystemMessage("""
             You are an orchestrating assistant with access to specialized sub-agents.

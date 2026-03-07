@@ -40,7 +40,7 @@ await using var port = await factory.CreateAsync(config => config
     )
 
     .AddAgent("secure-assistant", agent => agent
-        .WithModel("gpt-4o")
+        .WithModel("claude-opus-4.6")
         .WithStreaming()
         .WithSystemMessage("You are a helpful file management assistant. Use tools to help users manage files.")
         .WithHooks(hooks =>

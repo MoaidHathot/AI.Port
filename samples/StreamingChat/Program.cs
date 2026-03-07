@@ -13,7 +13,7 @@ var factory = new GitHubCopilotAIPortFactory();
 await using var port = await factory.CreateAsync(config => config
     .UseGitHubAuthentication()
     .AddAgent("assistant", agent => agent
-        .WithModel("gpt-4o")
+        .WithModel("claude-opus-4.6")
         .WithStreaming()
         .WithSystemMessage("You are a creative writer. When asked to write something, be expressive and detailed.")
     )
