@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="AI.Port.Github.SDK.IntegrationTests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <Description>GitHub Copilot SDK abstraction layer for AI.Port, enabling developers to build AI agents using GitHub's Copilot infrastructure.</Description>
