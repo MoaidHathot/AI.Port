@@ -15,6 +15,11 @@ using SdkSessionStartEvent = GitHub.Copilot.SDK.SessionStartEvent;
 using SdkSessionCompactionStartEvent = GitHub.Copilot.SDK.SessionCompactionStartEvent;
 using SdkSessionCompactionCompleteEvent = GitHub.Copilot.SDK.SessionCompactionCompleteEvent;
 using SdkUserMessageEvent = GitHub.Copilot.SDK.UserMessageEvent;
+using SdkSubagentSelectedEvent = GitHub.Copilot.SDK.SubagentSelectedEvent;
+using SdkSubagentStartedEvent = GitHub.Copilot.SDK.SubagentStartedEvent;
+using SdkSubagentCompletedEvent = GitHub.Copilot.SDK.SubagentCompletedEvent;
+using SdkSubagentFailedEvent = GitHub.Copilot.SDK.SubagentFailedEvent;
+using SdkSubagentDeselectedEvent = GitHub.Copilot.SDK.SubagentDeselectedEvent;
 
 namespace AI.Port.Github.SDK;
 
@@ -174,6 +179,60 @@ internal sealed class GitHubCopilotAgentSession : IAgentSession
                         SessionId = SessionId
                     });
                     break;
+                case SdkSubagentSelectedEvent selected:
+                    writer.TryWrite(new AgentResponseChunk
+                    {
+                        Type = AgentResponseChunkType.SubagentSelected,
+                        Content = selected.Data.AgentName,
+                        AgentName = selected.Data.AgentName,
+                        AgentDisplayName = selected.Data.AgentDisplayName,
+                        Tools = selected.Data.Tools?.ToList(),
+                        SessionId = SessionId
+                    });
+                    break;
+                case SdkSubagentStartedEvent started:
+                    writer.TryWrite(new AgentResponseChunk
+                    {
+                        Type = AgentResponseChunkType.SubagentStarted,
+                        Content = started.Data.AgentName,
+                        AgentName = started.Data.AgentName,
+                        AgentDisplayName = started.Data.AgentDisplayName,
+                        AgentDescription = started.Data.AgentDescription,
+                        ToolCallId = started.Data.ToolCallId,
+                        SessionId = SessionId
+                    });
+                    break;
+                case SdkSubagentCompletedEvent completedEvt:
+                    writer.TryWrite(new AgentResponseChunk
+                    {
+                        Type = AgentResponseChunkType.SubagentCompleted,
+                        Content = completedEvt.Data.AgentName,
+                        AgentName = completedEvt.Data.AgentName,
+                        AgentDisplayName = completedEvt.Data.AgentDisplayName,
+                        ToolCallId = completedEvt.Data.ToolCallId,
+                        SessionId = SessionId
+                    });
+                    break;
+                case SdkSubagentFailedEvent failed:
+                    writer.TryWrite(new AgentResponseChunk
+                    {
+                        Type = AgentResponseChunkType.SubagentFailed,
+                        Content = failed.Data.AgentName,
+                        AgentName = failed.Data.AgentName,
+                        AgentDisplayName = failed.Data.AgentDisplayName,
+                        ToolCallId = failed.Data.ToolCallId,
+                        Error = failed.Data.Error,
+                        SessionId = SessionId
+                    });
+                    break;
+                case SdkSubagentDeselectedEvent:
+                    writer.TryWrite(new AgentResponseChunk
+                    {
+                        Type = AgentResponseChunkType.SubagentDeselected,
+                        Content = string.Empty,
+                        SessionId = SessionId
+                    });
+                    break;
                 case SdkSessionIdleEvent:
                     completed = true;
                     writer.TryWrite(new AgentResponseChunk
@@ -186,7 +245,14 @@ internal sealed class GitHubCopilotAgentSession : IAgentSession
                     break;
                 case SdkSessionErrorEvent errorEvt:
                     completed = true;
-                    writer.TryComplete(new InvalidOperationException(errorEvt.Data.Message));
+                    writer.TryWrite(new AgentResponseChunk
+                    {
+                        Type = AgentResponseChunkType.Error,
+                        Content = errorEvt.Data.Message,
+                        Error = errorEvt.Data.Message,
+                        SessionId = SessionId
+                    });
+                    writer.TryComplete();
                     break;
             }
         }
@@ -267,6 +333,33 @@ internal sealed class GitHubCopilotAgentSession : IAgentSession
             SdkSessionErrorEvent errorEvt => new Abstractions.SessionErrorEvent { Message = errorEvt.Data.Message },
             SdkSessionCompactionStartEvent => new Abstractions.SessionCompactionStartEvent(),
             SdkSessionCompactionCompleteEvent => new Abstractions.SessionCompactionCompleteEvent(),
+            SdkSubagentSelectedEvent selected => new Abstractions.SubagentSelectedEvent
+            {
+                AgentName = selected.Data.AgentName,
+                AgentDisplayName = selected.Data.AgentDisplayName,
+                Tools = selected.Data.Tools?.ToList()
+            },
+            SdkSubagentStartedEvent started => new Abstractions.SubagentStartedEvent
+            {
+                ToolCallId = started.Data.ToolCallId,
+                AgentName = started.Data.AgentName,
+                AgentDisplayName = started.Data.AgentDisplayName,
+                AgentDescription = started.Data.AgentDescription
+            },
+            SdkSubagentCompletedEvent completed => new Abstractions.SubagentCompletedEvent
+            {
+                ToolCallId = completed.Data.ToolCallId,
+                AgentName = completed.Data.AgentName,
+                AgentDisplayName = completed.Data.AgentDisplayName
+            },
+            SdkSubagentFailedEvent failed => new Abstractions.SubagentFailedEvent
+            {
+                ToolCallId = failed.Data.ToolCallId,
+                AgentName = failed.Data.AgentName,
+                AgentDisplayName = failed.Data.AgentDisplayName,
+                Error = failed.Data.Error
+            },
+            SdkSubagentDeselectedEvent => new Abstractions.SubagentDeselectedEvent(),
             _ => null
         };
 

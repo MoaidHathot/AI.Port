@@ -423,6 +423,111 @@ session.Subscribe(evt =>
 });
 ```
 
+## Custom Agents (Sub-Agents)
+
+Custom agents are lightweight agent definitions that can be attached to a session. Each agent has its own system prompt, tool restrictions, and optional MCP servers. When a user's request matches an agent's expertise, the runtime automatically delegates to that agent as a **sub-agent**.
+
+### Defining Custom Agents
+
+```csharp
+config.AddAgent("main-agent", agent => agent
+    .WithModel("gpt-4.1")
+    
+    // Define a research sub-agent (read-only tools)
+    .WithCustomAgent("researcher", "You are a research assistant. Analyze code and answer questions.", 
+        subagent => subagent
+            .WithDisplayName("Research Agent")
+            .WithDescription("Explores codebases and answers questions using read-only tools")
+            .WithTools("grep", "glob", "view"))
+    
+    // Define an editor sub-agent (write tools)
+    .WithCustomAgent("editor", "You are a code editor. Make minimal, surgical changes.",
+        subagent => subagent
+            .WithDisplayName("Editor Agent")
+            .WithDescription("Makes targeted code changes")
+            .WithTools("view", "edit", "bash"))
+    
+    // Define an agent that won't be auto-selected
+    .WithCustomAgent("dangerous-cleanup", "You clean up codebases by removing dead code.",
+        subagent => subagent
+            .WithDescription("Deletes unused files and dead code")
+            .WithTools("bash", "edit", "view")
+            .WithoutInfer())  // Only invoked on explicit user request
+);
+```
+
+### Custom Agents with MCP Servers
+
+Each custom agent can have its own MCP servers for specialized data sources:
+
+```csharp
+config.AddAgent("main-agent", agent => agent
+    .WithModel("gpt-4.1")
+    .WithCustomAgent("db-analyst", "You are a database expert.",
+        subagent => subagent
+            .WithDisplayName("Database Analyst")
+            .WithDescription("Analyzes database schemas and queries")
+            .WithMcpServer("database", "npx", "-y", "@modelcontextprotocol/server-postgres")
+            .WithMcpServer("schema-tools", "node", builder => builder
+                .WithArguments("schema-server.js")
+                .WithEnvironment("DB_HOST", "localhost")))
+);
+```
+
+### Listening to Sub-Agent Events
+
+Subscribe to sub-agent lifecycle events to track when agents are selected, started, completed, or failed:
+
+```csharp
+var session = await port.GetSessionAsync("main-agent");
+
+using var subscription = session.Subscribe(evt =>
+{
+    switch (evt)
+    {
+        case SubagentSelectedEvent selected:
+            Console.WriteLine($"Agent selected: {selected.AgentDisplayName}");
+            Console.WriteLine($"  Tools: {string.Join(", ", selected.Tools ?? [])}");
+            break;
+            
+        case SubagentStartedEvent started:
+            Console.WriteLine($"Sub-agent started: {started.AgentDisplayName}");
+            Console.WriteLine($"  Description: {started.AgentDescription}");
+            Console.WriteLine($"  Tool call ID: {started.ToolCallId}");
+            break;
+            
+        case SubagentCompletedEvent completed:
+            Console.WriteLine($"Sub-agent completed: {completed.AgentDisplayName}");
+            break;
+            
+        case SubagentFailedEvent failed:
+            Console.WriteLine($"Sub-agent failed: {failed.AgentDisplayName}");
+            Console.WriteLine($"  Error: {failed.Error}");
+            break;
+            
+        case SubagentDeselectedEvent:
+            Console.WriteLine("Returning to parent agent");
+            break;
+    }
+});
+
+await session.SendAsync("Research how authentication works in this codebase");
+```
+
+### Per-Agent MCP Servers
+
+You can also configure MCP servers at the agent level (not just for custom sub-agents):
+
+```csharp
+config.AddAgent("data-analyst", agent => agent
+    .WithModel("gpt-4.1")
+    .WithMcpServer("database", "node", builder => builder
+        .WithArguments("db-server.js")
+        .WithEnvironment("DB_HOST", "localhost"))
+    .WithMcpServer("filesystem", "npx", "-y", "@modelcontextprotocol/server-filesystem", "/workspace")
+);
+```
+
 ## Samples
 
 The `samples/` directory contains runnable examples demonstrating various features:

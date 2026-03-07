@@ -350,3 +350,118 @@ public sealed class SessionStartEvent : SessionEvent
     /// </summary>
     public string? Source { get; init; }
 }
+
+/// <summary>
+/// Event when a sub-agent is selected by the runtime.
+/// </summary>
+public sealed class SubagentSelectedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    public override string Type => "subagent_selected";
+
+    /// <summary>
+    /// Gets the unique identifier of the selected agent.
+    /// </summary>
+    public required string AgentName { get; init; }
+
+    /// <summary>
+    /// Gets the human-readable display name of the agent.
+    /// </summary>
+    public string? AgentDisplayName { get; init; }
+
+    /// <summary>
+    /// Gets the tools available to the selected agent.
+    /// </summary>
+    public IReadOnlyList<string>? Tools { get; init; }
+}
+
+/// <summary>
+/// Event when a sub-agent begins execution.
+/// </summary>
+public sealed class SubagentStartedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    public override string Type => "subagent_started";
+
+    /// <summary>
+    /// Gets the tool call ID for correlation.
+    /// </summary>
+    public required string ToolCallId { get; init; }
+
+    /// <summary>
+    /// Gets the unique identifier of the agent.
+    /// </summary>
+    public required string AgentName { get; init; }
+
+    /// <summary>
+    /// Gets the human-readable display name of the agent.
+    /// </summary>
+    public string? AgentDisplayName { get; init; }
+
+    /// <summary>
+    /// Gets the description of the agent.
+    /// </summary>
+    public string? AgentDescription { get; init; }
+}
+
+/// <summary>
+/// Event when a sub-agent completes successfully.
+/// </summary>
+public sealed class SubagentCompletedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    public override string Type => "subagent_completed";
+
+    /// <summary>
+    /// Gets the tool call ID for correlation.
+    /// </summary>
+    public required string ToolCallId { get; init; }
+
+    /// <summary>
+    /// Gets the unique identifier of the agent.
+    /// </summary>
+    public required string AgentName { get; init; }
+
+    /// <summary>
+    /// Gets the human-readable display name of the agent.
+    /// </summary>
+    public string? AgentDisplayName { get; init; }
+}
+
+/// <summary>
+/// Event when a sub-agent encounters an error.
+/// </summary>
+public sealed class SubagentFailedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    public override string Type => "subagent_failed";
+
+    /// <summary>
+    /// Gets the tool call ID for correlation.
+    /// </summary>
+    public required string ToolCallId { get; init; }
+
+    /// <summary>
+    /// Gets the unique identifier of the agent.
+    /// </summary>
+    public required string AgentName { get; init; }
+
+    /// <summary>
+    /// Gets the human-readable display name of the agent.
+    /// </summary>
+    public string? AgentDisplayName { get; init; }
+
+    /// <summary>
+    /// Gets the error message.
+    /// </summary>
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// Event when the runtime switches away from a sub-agent.
+/// </summary>
+public sealed class SubagentDeselectedEvent : SessionEvent
+{
+    /// <inheritdoc />
+    public override string Type => "subagent_deselected";
+}

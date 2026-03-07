@@ -141,6 +141,36 @@ public sealed class AgentResponseChunk
     /// Use this to correlate tool start and complete events.
     /// </summary>
     public string? ExecutionId { get; init; }
+
+    /// <summary>
+    /// Gets the agent name for sub-agent related chunks.
+    /// </summary>
+    public string? AgentName { get; init; }
+
+    /// <summary>
+    /// Gets the human-readable display name for sub-agent related chunks.
+    /// </summary>
+    public string? AgentDisplayName { get; init; }
+
+    /// <summary>
+    /// Gets the description for sub-agent related chunks (SubagentStarted).
+    /// </summary>
+    public string? AgentDescription { get; init; }
+
+    /// <summary>
+    /// Gets the tool call ID for sub-agent related chunks (SubagentStarted, SubagentCompleted, SubagentFailed).
+    /// </summary>
+    public string? ToolCallId { get; init; }
+
+    /// <summary>
+    /// Gets the tools available to the sub-agent (SubagentSelected).
+    /// </summary>
+    public IReadOnlyList<string>? Tools { get; init; }
+
+    /// <summary>
+    /// Gets the error message for failure chunks (Error, SubagentFailed).
+    /// </summary>
+    public string? Error { get; init; }
 }
 
 /// <summary>
@@ -176,5 +206,30 @@ public enum AgentResponseChunkType
     /// <summary>
     /// An error occurred.
     /// </summary>
-    Error
+    Error,
+
+    /// <summary>
+    /// A sub-agent has been selected by the runtime.
+    /// </summary>
+    SubagentSelected,
+
+    /// <summary>
+    /// A sub-agent has started execution.
+    /// </summary>
+    SubagentStarted,
+
+    /// <summary>
+    /// A sub-agent has completed successfully.
+    /// </summary>
+    SubagentCompleted,
+
+    /// <summary>
+    /// A sub-agent has failed.
+    /// </summary>
+    SubagentFailed,
+
+    /// <summary>
+    /// The runtime has switched away from a sub-agent.
+    /// </summary>
+    SubagentDeselected
 }

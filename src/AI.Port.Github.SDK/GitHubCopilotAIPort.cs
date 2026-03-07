@@ -147,6 +147,18 @@ public sealed class GitHubCopilotAIPort : IAIPort
             config.Hooks = BuildHooks(agent.Hooks);
         }
 
+        // Configure custom sub-agents
+        if (agent.CustomAgents is not null && agent.CustomAgents.Count > 0)
+        {
+            config.CustomAgents = BuildCustomAgents(agent.CustomAgents);
+        }
+
+        // Configure per-agent MCP servers
+        if (agent.McpServers is not null && agent.McpServers.Count > 0)
+        {
+            config.McpServers = BuildMcpServers(agent.McpServers);
+        }
+
         return config;
     }
 
@@ -168,6 +180,63 @@ public sealed class GitHubCopilotAIPort : IAIPort
         }
 
         return tools;
+    }
+
+    private List<CustomAgentConfig> BuildCustomAgents(IReadOnlyList<CustomAgentConfiguration> customAgents)
+    {
+        var agents = new List<CustomAgentConfig>();
+
+        foreach (var agent in customAgents)
+        {
+            var config = new CustomAgentConfig
+            {
+                Name = agent.Name,
+                Prompt = agent.Prompt,
+                DisplayName = agent.DisplayName,
+                Description = agent.Description,
+                Tools = agent.Tools?.ToList(),
+                Infer = agent.Infer
+            };
+
+            // Configure per-agent MCP servers
+            if (agent.McpServers is not null && agent.McpServers.Count > 0)
+            {
+                config.McpServers = BuildMcpServers(agent.McpServers);
+            }
+
+            agents.Add(config);
+        }
+
+        return agents;
+    }
+
+    private Dictionary<string, object> BuildMcpServers(IReadOnlyDictionary<string, McpServerConfiguration> mcpServers)
+    {
+        var servers = new Dictionary<string, object>();
+
+        foreach (var (name, server) in mcpServers)
+        {
+            var config = new McpLocalServerConfig
+            {
+                Type = "local",
+                Command = server.Command,
+                Cwd = server.WorkingDirectory
+            };
+
+            if (server.Arguments is not null)
+            {
+                config.Args = server.Arguments.ToList();
+            }
+
+            if (server.Environment is not null)
+            {
+                config.Env = server.Environment.ToDictionary(kv => kv.Key, kv => kv.Value);
+            }
+
+            servers[name] = config;
+        }
+
+        return servers;
     }
 
     private SessionHooks BuildHooks(SessionHooksConfiguration hooksConfig)

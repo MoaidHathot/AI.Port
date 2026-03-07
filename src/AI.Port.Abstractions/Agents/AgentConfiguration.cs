@@ -1,3 +1,5 @@
+using AI.Port.Abstractions.Tools;
+
 namespace AI.Port.Abstractions.Agents;
 
 /// <summary>
@@ -64,4 +66,19 @@ public sealed class AgentConfiguration
     /// Enables the ask_user tool.
     /// </summary>
     public Func<UserInputRequest, Task<UserInputResponse>>? OnUserInputRequest { get; set; }
+
+    /// <summary>
+    /// Gets or sets custom sub-agents that can be invoked by the runtime.
+    /// </summary>
+    /// <remarks>
+    /// Custom agents are lightweight agent definitions attached to a session. Each agent has its own
+    /// system prompt, tool restrictions, and optional MCP servers. When a user's request matches an
+    /// agent's expertise, the runtime automatically delegates to that agent as a sub-agent.
+    /// </remarks>
+    public IReadOnlyList<CustomAgentConfiguration>? CustomAgents { get; set; }
+
+    /// <summary>
+    /// Gets or sets MCP server configurations specific to this agent.
+    /// </summary>
+    public IReadOnlyDictionary<string, McpServerConfiguration>? McpServers { get; set; }
 }

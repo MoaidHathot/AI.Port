@@ -1,3 +1,5 @@
+using AI.Port.Abstractions.Tools;
+
 namespace AI.Port.Abstractions.Agents;
 
 /// <summary>
@@ -6,6 +8,8 @@ namespace AI.Port.Abstractions.Agents;
 public sealed class AgentConfigurationBuilder
 {
     private readonly AgentConfiguration _configuration;
+    private readonly List<CustomAgentConfiguration> _customAgents = [];
+    private readonly Dictionary<string, McpServerConfiguration> _mcpServers = [];
 
     /// <summary>
     /// Creates a new agent configuration builder.
@@ -170,7 +174,80 @@ public sealed class AgentConfigurationBuilder
     }
 
     /// <summary>
+    /// Adds a custom sub-agent that can be invoked by the runtime.
+    /// </summary>
+    /// <param name="name">The unique agent identifier.</param>
+    /// <param name="prompt">The system prompt for the agent.</param>
+    /// <param name="configure">Optional configuration action.</param>
+    public AgentConfigurationBuilder WithCustomAgent(string name, string prompt, Action<CustomAgentConfigurationBuilder>? configure = null)
+    {
+        var builder = new CustomAgentConfigurationBuilder(name, prompt);
+        configure?.Invoke(builder);
+        _customAgents.Add(builder.Build());
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a custom sub-agent configuration.
+    /// </summary>
+    /// <param name="configuration">The custom agent configuration.</param>
+    public AgentConfigurationBuilder WithCustomAgent(CustomAgentConfiguration configuration)
+    {
+        _customAgents.Add(configuration);
+        return this;
+    }
+
+    /// <summary>
+    /// Adds an MCP server specific to this agent.
+    /// </summary>
+    /// <param name="name">The server name.</param>
+    /// <param name="command">The command to execute.</param>
+    /// <param name="arguments">Optional command arguments.</param>
+    public AgentConfigurationBuilder WithMcpServer(string name, string command, params string[] arguments)
+    {
+        _mcpServers[name] = McpServerConfiguration.Create(name, command, arguments);
+        return this;
+    }
+
+    /// <summary>
+    /// Adds an MCP server specific to this agent.
+    /// </summary>
+    /// <param name="configuration">The MCP server configuration.</param>
+    public AgentConfigurationBuilder WithMcpServer(McpServerConfiguration configuration)
+    {
+        _mcpServers[configuration.Name] = configuration;
+        return this;
+    }
+
+    /// <summary>
+    /// Adds an MCP server using a configuration action.
+    /// </summary>
+    /// <param name="name">The server name.</param>
+    /// <param name="command">The command to execute.</param>
+    /// <param name="configure">The configuration action.</param>
+    public AgentConfigurationBuilder WithMcpServer(string name, string command, Action<McpServerConfigurationBuilder> configure)
+    {
+        var builder = new McpServerConfigurationBuilder(name, command);
+        configure(builder);
+        _mcpServers[name] = builder.Build();
+        return this;
+    }
+
+    /// <summary>
     /// Builds the agent configuration.
     /// </summary>
-    public AgentConfiguration Build() => _configuration;
+    public AgentConfiguration Build()
+    {
+        if (_customAgents.Count > 0)
+        {
+            _configuration.CustomAgents = _customAgents;
+        }
+
+        if (_mcpServers.Count > 0)
+        {
+            _configuration.McpServers = _mcpServers;
+        }
+
+        return _configuration;
+    }
 }

@@ -1,5 +1,7 @@
 // Event Handling Sample
-// Demonstrates subscribing to and handling session events
+// Demonstrates two approaches for handling streaming responses:
+// 1. Subscribe API (push-based): Receive events via callback handler
+// 2. IAsyncEnumerable (pull-based): Process response chunks with await foreach
 
 using AI.Port.Abstractions;
 using AI.Port.Abstractions.Configuration;
@@ -169,7 +171,7 @@ void LogEvent(DateTime time, string type, string details)
 }
 
 // Demo: Send messages that will trigger different events
-Console.WriteLine("=== Demo: Triggering Various Events ===");
+Console.WriteLine("=== Demo 1: Subscribe API (Push-based Events) ===");
 Console.WriteLine(new string('-', 60));
 
 // Simple message
@@ -186,6 +188,139 @@ Console.WriteLine();
 Console.WriteLine("\n--- Test 3: Another Tool ---");
 var response3 = await session.SendAsync("Convert 'hello world' to uppercase using the tool.");
 Console.WriteLine();
+
+// Demo 2: IAsyncEnumerable Streaming API
+Console.WriteLine("\n=== Demo 2: IAsyncEnumerable Streaming API (Pull-based Chunks) ===");
+Console.WriteLine(new string('-', 60));
+Console.WriteLine("This approach uses await foreach to process response chunks.");
+Console.WriteLine();
+
+await DemoAsyncEnumerableStreaming(session);
+
+// Helper method for IAsyncEnumerable demo
+static async Task DemoAsyncEnumerableStreaming(IAgentSession session)
+{
+    // Track tool executions for timing
+    var toolTimings = new Dictionary<string, DateTime>();
+
+    Console.WriteLine("--- Streaming Test 1: Simple Response ---");
+    Console.ForegroundColor = ConsoleColor.Green;
+    Console.Write("Assistant: ");
+
+    var contentBuilder = new System.Text.StringBuilder();
+
+    await foreach (var chunk in session.SendStreamingAsync("What are 3 benefits of async streaming?"))
+    {
+        switch (chunk.Type)
+        {
+            case AgentResponseChunkType.Content:
+                Console.Write(chunk.Content);
+                contentBuilder.Append(chunk.Content);
+                break;
+
+            case AgentResponseChunkType.Reasoning:
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.Write($"[Reasoning: {chunk.Content}]");
+                Console.ForegroundColor = ConsoleColor.Green;
+                break;
+
+            case AgentResponseChunkType.Idle:
+                Console.ResetColor();
+                Console.WriteLine("\n[Stream complete]");
+                break;
+
+            case AgentResponseChunkType.Error:
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine($"\n[Error: {chunk.Content}]");
+                Console.ResetColor();
+                break;
+        }
+    }
+
+    Console.ResetColor();
+    Console.WriteLine($"\nTotal characters received: {contentBuilder.Length}");
+
+    Console.WriteLine("\n--- Streaming Test 2: With Tool Calls ---");
+
+    await foreach (var chunk in session.SendStreamingAsync("Add 100 and 250 using the add_numbers tool, then explain the result."))
+    {
+        switch (chunk.Type)
+        {
+            case AgentResponseChunkType.Content:
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.Write(chunk.Content);
+                Console.ResetColor();
+                break;
+
+            case AgentResponseChunkType.ToolStart:
+                toolTimings[chunk.ExecutionId!] = DateTime.Now;
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine($"\n[Tool Started: {chunk.Content} (ID: {chunk.ExecutionId})]");
+                Console.ResetColor();
+                break;
+
+            case AgentResponseChunkType.ToolComplete:
+                var duration = toolTimings.TryGetValue(chunk.ExecutionId!, out var startTime)
+                    ? $" in {(DateTime.Now - startTime).TotalMilliseconds:F0}ms"
+                    : "";
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.WriteLine($"[Tool Completed{duration}: {chunk.Content}]");
+                Console.ResetColor();
+                break;
+
+            case AgentResponseChunkType.Idle:
+                Console.WriteLine("\n[Stream complete]");
+                break;
+
+            case AgentResponseChunkType.Error:
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine($"\n[Error: {chunk.Content}]");
+                Console.ResetColor();
+                break;
+        }
+    }
+
+    // Demo 3: Aggregating chunks into a complete response
+    Console.WriteLine("\n--- Streaming Test 3: Aggregating Chunks ---");
+    Console.WriteLine("Collecting all chunks and building final response...\n");
+
+    var aggregatedContent = new System.Text.StringBuilder();
+    var aggregatedReasoning = new System.Text.StringBuilder();
+    var toolResults = new List<(string Name, string Result)>();
+    int chunkCount = 0;
+
+    await foreach (var chunk in session.SendStreamingAsync("Convert 'streaming is powerful' to uppercase using the tool."))
+    {
+        chunkCount++;
+
+        switch (chunk.Type)
+        {
+            case AgentResponseChunkType.Content:
+                aggregatedContent.Append(chunk.Content);
+                break;
+
+            case AgentResponseChunkType.Reasoning:
+                aggregatedReasoning.Append(chunk.Content);
+                break;
+
+            case AgentResponseChunkType.ToolComplete:
+                toolResults.Add((chunk.ExecutionId ?? "unknown", chunk.Content));
+                break;
+        }
+    }
+
+    Console.WriteLine($"Chunks processed: {chunkCount}");
+    Console.WriteLine($"Tool results: {toolResults.Count}");
+    foreach (var (name, result) in toolResults)
+    {
+        Console.WriteLine($"  - {name}: {result}");
+    }
+    if (aggregatedReasoning.Length > 0)
+    {
+        Console.WriteLine($"Reasoning: {aggregatedReasoning}");
+    }
+    Console.WriteLine($"Final response: {aggregatedContent}");
+}
 
 // Print event summary
 Console.WriteLine("\n=== Event Summary ===");
