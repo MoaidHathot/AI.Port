@@ -720,6 +720,7 @@ The `samples/` directory contains runnable examples demonstrating various featur
 | [SessionManagement](samples/SessionManagement) | Session persistence and history | `dotnet run --project samples/SessionManagement` |
 | [EventHandling](samples/EventHandling) | Event subscriptions and monitoring | `dotnet run --project samples/EventHandling` |
 | [LifecycleHooks](samples/LifecycleHooks) | Intercepting and modifying behavior | `dotnet run --project samples/LifecycleHooks` |
+| [MultiAgentChat](samples/MultiAgentChat) | Multi-agent chat with routing and session management | `dotnet run --project samples/MultiAgentChat` |
 
 ### Running Samples
 
@@ -779,6 +780,16 @@ Demonstrates intercepting and modifying agent behavior. Shows how to:
 - Require user confirmation
 - Handle errors with retry/skip/abort strategies
 - Track hook statistics
+
+#### MultiAgentChat
+A comprehensive multi-agent chat application demonstrating two orchestration modes, session management, and multiple tools/MCPs. Shows how to:
+- Switch between **Separate Agents** mode (LLM-based routing to independent agents) and **Subagents** mode (agents as sub-agents of an orchestrator)
+- Manage sessions: create, search/load, continue last, and delete
+- Configure multiple specialist agents (Code Assistant, Data Analyst, Creative Writer)
+- Configure MCP servers at port and agent levels
+- Scope tools per agent using `WithAvailableTools`
+- Implement user-based session isolation with `ResourceId`
+- Handle `/stop` and `/exit` commands for navigation
 
 ## Supported Implementations
 

@@ -173,6 +173,31 @@ public sealed class GitHubCopilotAIPort : IAIPort
         return config;
     }
 
+    /// <summary>
+    /// Builds a <see cref="ResumeSessionConfig"/> that mirrors the given <see cref="SessionConfig"/>,
+    /// ensuring resumed sessions retain the same tools, system message, hooks, MCP servers, etc.
+    /// </summary>
+    private static ResumeSessionConfig BuildResumeConfig(SessionConfig sessionConfig)
+    {
+        return new ResumeSessionConfig
+        {
+            Model = sessionConfig.Model,
+            ReasoningEffort = sessionConfig.ReasoningEffort,
+            Streaming = sessionConfig.Streaming,
+            SystemMessage = sessionConfig.SystemMessage,
+            Tools = sessionConfig.Tools,
+            AvailableTools = sessionConfig.AvailableTools,
+            ExcludedTools = sessionConfig.ExcludedTools,
+            Provider = sessionConfig.Provider,
+            OnPermissionRequest = sessionConfig.OnPermissionRequest,
+            OnUserInputRequest = sessionConfig.OnUserInputRequest,
+            Hooks = sessionConfig.Hooks,
+            CustomAgents = sessionConfig.CustomAgents,
+            McpServers = sessionConfig.McpServers,
+            InfiniteSessions = sessionConfig.InfiniteSessions
+        };
+    }
+
     private List<AIFunction> BuildTools()
     {
         var tools = new List<AIFunction>();
@@ -493,8 +518,9 @@ public sealed class GitHubCopilotAIPort : IAIPort
 
         if (sessionId is not null)
         {
-            // Resume an existing session
-            copilotSession = await _client.ResumeSessionAsync(sessionId, new ResumeSessionConfig(), cancellationToken);
+            // Resume an existing session with the same configuration as a new session
+            var resumeConfig = BuildResumeConfig(sessionConfig);
+            copilotSession = await _client.ResumeSessionAsync(sessionId, resumeConfig, cancellationToken);
         }
         else
         {
