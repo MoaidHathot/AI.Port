@@ -18,6 +18,7 @@ public class AgentSessionTests : IntegrationTestBase
         // Arrange & Act
         var message = new SessionMessage
         {
+            MessageId = "msg-001",
             Role = SessionMessageRole.User,
             Content = "Hello, agent!"
         };
@@ -25,6 +26,7 @@ public class AgentSessionTests : IntegrationTestBase
         // Assert
         message.Role.Should().Be(SessionMessageRole.User);
         message.Content.Should().Be("Hello, agent!");
+        message.MessageId.Should().Be("msg-001");
     }
 
     [Fact]
@@ -33,6 +35,7 @@ public class AgentSessionTests : IntegrationTestBase
         // Arrange & Act
         var message = new SessionMessage
         {
+            MessageId = "msg-002",
             Role = SessionMessageRole.Assistant,
             Content = "Hello! How can I help you?"
         };
@@ -50,6 +53,7 @@ public class AgentSessionTests : IntegrationTestBase
         // Act
         var message = new SessionMessage
         {
+            MessageId = "msg-003",
             Role = SessionMessageRole.User,
             Content = "Test",
             Timestamp = timestamp
@@ -69,6 +73,7 @@ public class AgentSessionTests : IntegrationTestBase
         // Arrange & Act
         var message = new SessionMessage
         {
+            MessageId = $"msg-{role}",
             Role = role,
             Content = "Test content"
         };

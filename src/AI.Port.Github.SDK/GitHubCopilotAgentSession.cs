@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using AI.Port.Abstractions;
+using AI.Port.Abstractions.Search;
+using AI.Port.Abstractions.Sessions;
+using AI.Port.Abstractions.Storage;
 using GitHub.Copilot.SDK;
 using SdkSessionEvent = GitHub.Copilot.SDK.SessionEvent;
 using SdkAssistantMessageEvent = GitHub.Copilot.SDK.AssistantMessageEvent;
@@ -29,15 +32,26 @@ namespace AI.Port.Github.SDK;
 internal sealed class GitHubCopilotAgentSession : IAgentSession
 {
     private readonly CopilotSession _copilotSession;
+    private readonly ISessionStorage _storage;
+    private readonly ISessionSearchProvider _searchProvider;
     private readonly ToolExecutionTracker _toolTracker = new();
     private readonly List<Action<Abstractions.SessionEvent>> _subscribers = [];
+    private SessionInfo _sessionInfo;
     private IDisposable? _eventSubscription;
     private bool _disposed;
 
-    public GitHubCopilotAgentSession(string agentName, CopilotSession copilotSession)
+    public GitHubCopilotAgentSession(
+        string agentName,
+        CopilotSession copilotSession,
+        ISessionStorage storage,
+        ISessionSearchProvider searchProvider,
+        SessionInfo sessionInfo)
     {
         AgentName = agentName;
         _copilotSession = copilotSession;
+        _storage = storage;
+        _searchProvider = searchProvider;
+        _sessionInfo = sessionInfo;
         SessionId = copilotSession.SessionId;
         WorkspacePath = copilotSession.WorkspacePath;
 
@@ -53,6 +67,53 @@ internal sealed class GitHubCopilotAgentSession : IAgentSession
 
     /// <inheritdoc />
     public string? WorkspacePath { get; }
+
+    /// <inheritdoc />
+    public string? ResourceId => _sessionInfo.ResourceId;
+
+    /// <inheritdoc />
+    public string? Title => _sessionInfo.Title;
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, object>? Metadata => _sessionInfo.Metadata;
+
+    /// <inheritdoc />
+    public DateTimeOffset CreatedAt => _sessionInfo.CreatedAt;
+
+    /// <inheritdoc />
+    public DateTimeOffset UpdatedAt => _sessionInfo.UpdatedAt;
+
+    /// <inheritdoc />
+    public async Task SetTitleAsync(string title, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        _sessionInfo = _sessionInfo with
+        {
+            Title = title,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        await _storage.SaveSessionAsync(_sessionInfo, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateMetadataAsync(string key, object value, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var metadata = _sessionInfo.Metadata is not null
+            ? new Dictionary<string, object>(_sessionInfo.Metadata)
+            : new Dictionary<string, object>();
+
+        metadata[key] = value;
+
+        _sessionInfo = _sessionInfo with
+        {
+            Metadata = metadata,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        await _storage.SaveSessionAsync(_sessionInfo, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<AgentResponse> SendAsync(string prompt, CancellationToken cancellationToken = default)
@@ -283,6 +344,7 @@ internal sealed class GitHubCopilotAgentSession : IAgentSession
 
         var events = await _copilotSession.GetMessagesAsync();
         var messages = new List<SessionMessage>();
+        var messageIndex = 0;
 
         foreach (var evt in events)
         {
@@ -291,21 +353,93 @@ internal sealed class GitHubCopilotAgentSession : IAgentSession
                 case SdkUserMessageEvent userMsg:
                     messages.Add(new SessionMessage
                     {
+                        MessageId = $"{SessionId}-msg-{messageIndex++}",
                         Role = SessionMessageRole.User,
-                        Content = userMsg.Data.Content
+                        Content = userMsg.Data.Content,
+                        Timestamp = DateTimeOffset.UtcNow
                     });
                     break;
                 case SdkAssistantMessageEvent assistantMsg:
                     messages.Add(new SessionMessage
                     {
+                        MessageId = $"{SessionId}-msg-{messageIndex++}",
                         Role = SessionMessageRole.Assistant,
-                        Content = assistantMsg.Data.Content
+                        Content = assistantMsg.Data.Content,
+                        Timestamp = DateTimeOffset.UtcNow
                     });
                     break;
             }
         }
 
         return messages;
+    }
+
+    /// <inheritdoc />
+    public async Task<HistoryResult> GetHistoryAsync(HistoryOptions options, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // Get all messages first
+        var allMessages = await GetHistoryAsync(cancellationToken);
+
+        // Apply filters
+        IEnumerable<SessionMessage> filtered = allMessages;
+
+        if (options.Role.HasValue)
+        {
+            filtered = filtered.Where(m => m.Role == options.Role.Value);
+        }
+
+        if (options.StartDate.HasValue)
+        {
+            filtered = filtered.Where(m => m.Timestamp >= options.StartDate.Value);
+        }
+
+        if (options.EndDate.HasValue)
+        {
+            filtered = filtered.Where(m => m.Timestamp <= options.EndDate.Value);
+        }
+
+        var filteredList = filtered.ToList();
+        var totalCount = filteredList.Count;
+
+        // Apply pagination
+        var page = options.Page ?? 0;
+        var perPage = options.PerPage ?? 50;
+
+        var pagedMessages = filteredList
+            .Skip(page * perPage)
+            .Take(perPage)
+            .ToList();
+
+        var hasMore = (page + 1) * perPage < totalCount;
+
+        return new HistoryResult
+        {
+            Messages = pagedMessages,
+            HasMore = hasMore,
+            TotalCount = totalCount
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<SessionMessage?> GetMessageAsync(string messageId, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var messages = await GetHistoryAsync(cancellationToken);
+        return messages.FirstOrDefault(m => m.MessageId == messageId);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SessionMessage>> SearchAsync(
+        string query,
+        SearchOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return await _searchProvider.SearchAsync(SessionId, query, options, cancellationToken);
     }
 
     /// <inheritdoc />

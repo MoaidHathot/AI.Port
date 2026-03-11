@@ -1,3 +1,6 @@
+using AI.Port.Abstractions.Search;
+using AI.Port.Abstractions.Sessions;
+
 namespace AI.Port.Abstractions;
 
 /// <summary>
@@ -19,6 +22,46 @@ public interface IAgentSession : IAsyncDisposable
     /// Gets the workspace path (when infinite sessions are enabled).
     /// </summary>
     string? WorkspacePath { get; }
+
+    /// <summary>
+    /// Gets the resource ID (user ID, org ID, etc.) that owns this session.
+    /// </summary>
+    string? ResourceId { get; }
+
+    /// <summary>
+    /// Gets the session title.
+    /// </summary>
+    string? Title { get; }
+
+    /// <summary>
+    /// Gets custom metadata associated with the session.
+    /// </summary>
+    IReadOnlyDictionary<string, object>? Metadata { get; }
+
+    /// <summary>
+    /// Gets when the session was created.
+    /// </summary>
+    DateTimeOffset CreatedAt { get; }
+
+    /// <summary>
+    /// Gets when the session was last updated.
+    /// </summary>
+    DateTimeOffset UpdatedAt { get; }
+
+    /// <summary>
+    /// Sets the session title.
+    /// </summary>
+    /// <param name="title">The new title.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task SetTitleAsync(string title, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates a metadata value.
+    /// </summary>
+    /// <param name="key">The metadata key.</param>
+    /// <param name="value">The metadata value.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task UpdateMetadataAsync(string key, object value, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Sends a message to the agent.
@@ -66,6 +109,34 @@ public interface IAgentSession : IAsyncDisposable
     Task<IReadOnlyList<SessionMessage>> GetHistoryAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets messages from this session with filtering and pagination.
+    /// </summary>
+    /// <param name="options">Optional history options.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The history result with messages and pagination info.</returns>
+    Task<HistoryResult> GetHistoryAsync(HistoryOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a specific message by ID.
+    /// </summary>
+    /// <param name="messageId">The message ID.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The message, or null if not found.</returns>
+    Task<SessionMessage?> GetMessageAsync(string messageId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Searches messages within this session.
+    /// </summary>
+    /// <param name="query">The search query.</param>
+    /// <param name="options">Optional search options.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Messages matching the search query.</returns>
+    Task<IReadOnlyList<SessionMessage>> SearchAsync(
+        string query,
+        SearchOptions? options = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Subscribes to session events.
     /// </summary>
     /// <param name="handler">The event handler.</param>
@@ -78,6 +149,11 @@ public interface IAgentSession : IAsyncDisposable
 /// </summary>
 public sealed class SessionMessage
 {
+    /// <summary>
+    /// Gets the unique message identifier.
+    /// </summary>
+    public required string MessageId { get; init; }
+
     /// <summary>
     /// Gets the message role.
     /// </summary>

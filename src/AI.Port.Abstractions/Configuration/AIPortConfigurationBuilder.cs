@@ -1,5 +1,7 @@
 using AI.Port.Abstractions.Agents;
 using AI.Port.Abstractions.Authentication;
+using AI.Port.Abstractions.Search;
+using AI.Port.Abstractions.Storage;
 using AI.Port.Abstractions.Tools;
 
 namespace AI.Port.Abstractions.Configuration;
@@ -13,6 +15,8 @@ public sealed class AIPortConfigurationBuilder
     private readonly List<AgentConfiguration> _agents = [];
     private readonly List<ToolConfiguration> _tools = [];
     private bool _globalAutoInvoke;
+    private ISessionStorage? _sessionStorage;
+    private ISessionSearchProvider? _searchProvider;
 
     /// <summary>
     /// Configures authentication using GitHub.com (logged-in user).
@@ -200,6 +204,36 @@ public sealed class AIPortConfigurationBuilder
     }
 
     /// <summary>
+    /// Configures the session storage provider.
+    /// </summary>
+    /// <param name="storage">The session storage provider.</param>
+    public AIPortConfigurationBuilder WithSessionStorage(ISessionStorage storage)
+    {
+        _sessionStorage = storage ?? throw new ArgumentNullException(nameof(storage));
+        return this;
+    }
+
+    /// <summary>
+    /// Configures JSON file-based session storage.
+    /// </summary>
+    /// <param name="directoryPath">The directory to store session files in.</param>
+    public AIPortConfigurationBuilder WithJsonFileSessionStorage(string directoryPath)
+    {
+        _sessionStorage = new JsonFileSessionStorage(directoryPath);
+        return this;
+    }
+
+    /// <summary>
+    /// Configures the session search provider.
+    /// </summary>
+    /// <param name="searchProvider">The search provider.</param>
+    public AIPortConfigurationBuilder WithSearchProvider(ISessionSearchProvider searchProvider)
+    {
+        _searchProvider = searchProvider ?? throw new ArgumentNullException(nameof(searchProvider));
+        return this;
+    }
+
+    /// <summary>
     /// Builds the configuration.
     /// </summary>
     public AIPortConfiguration Build()
@@ -209,7 +243,9 @@ public sealed class AIPortConfigurationBuilder
             Authentication = _authentication,
             Agents = _agents.ToArray(),
             GlobalAutoInvoke = _globalAutoInvoke,
-            Tools = _tools.ToArray()
+            Tools = _tools.ToArray(),
+            SessionStorage = _sessionStorage,
+            SearchProvider = _searchProvider
         };
     }
 }

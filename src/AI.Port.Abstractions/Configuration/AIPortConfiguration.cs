@@ -1,5 +1,7 @@
 using AI.Port.Abstractions.Agents;
 using AI.Port.Abstractions.Authentication;
+using AI.Port.Abstractions.Search;
+using AI.Port.Abstractions.Storage;
 using AI.Port.Abstractions.Tools;
 
 namespace AI.Port.Abstractions.Configuration;
@@ -29,6 +31,18 @@ public sealed class AIPortConfiguration
     /// Gets the configured tools (AI functions and MCP servers).
     /// </summary>
     public IReadOnlyList<ToolConfiguration> Tools { get; internal set; } = [];
+
+    /// <summary>
+    /// Gets the session storage provider.
+    /// If not specified, an in-memory storage will be used.
+    /// </summary>
+    public ISessionStorage? SessionStorage { get; internal set; }
+
+    /// <summary>
+    /// Gets the session search provider.
+    /// If not specified, keyword search will be used.
+    /// </summary>
+    public ISessionSearchProvider? SearchProvider { get; internal set; }
 
     /// <summary>
     /// Creates a new configuration builder.

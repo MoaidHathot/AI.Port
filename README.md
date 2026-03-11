@@ -10,6 +10,9 @@ AI.Port is an abstraction layer for building AI Agents in .NET. It provides a cl
 - **Streaming Support** - Real-time streaming responses with typed chunks
 - **Tool Integration** - AI Functions and MCP (Model Context Protocol) servers
 - **Session Management** - Persistent sessions with history and resumption support
+- **Pluggable Session Storage** - In-memory, JSON file, or custom backends (Redis, SQL, etc.)
+- **Session Search** - Keyword search with extensible interface for semantic search
+- **Message Pagination** - Filter and paginate history by date, role, or custom criteria
 - **Infinite Sessions** - Automatic context compaction for long-running conversations
 - **Lifecycle Hooks** - Intercept and modify behavior at key points in the agent lifecycle
 - **Tool Execution Tracking** - Correlate tool start/complete events with unique execution IDs
@@ -254,6 +257,183 @@ var resumedSession = await port.GetSessionAsync("assistant", sessionId);
 await foreach (var chunk in session.SendStreamingAsync("Explain quantum computing"))
 {
     Console.Write(chunk.Content);
+}
+```
+
+### Advanced Session Management
+
+AI.Port provides comprehensive session management with pluggable storage, search, and filtering capabilities.
+
+#### Configuring Session Storage
+
+```csharp
+using AI.Port.Abstractions.Storage;
+
+// In-memory storage (default, for development/testing)
+config.WithSessionStorage(new InMemorySessionStorage());
+
+// JSON file storage (persistent)
+config.WithSessionStorage(new JsonFileSessionStorage("./sessions"));
+```
+
+#### Listing Sessions
+
+```csharp
+// List all sessions for an agent
+var result = await port.ListSessionsAsync("assistant");
+foreach (var session in result.Sessions)
+{
+    Console.WriteLine($"{session.Title} - {session.MessageCount} messages");
+}
+
+// Filter by resource ID (e.g., user ID)
+var userSessions = await port.ListSessionsAsync("assistant", new SessionListOptions
+{
+    ResourceId = "user-123"
+});
+
+// Pagination
+var pagedResult = await port.ListSessionsAsync("assistant", new SessionListOptions
+{
+    Page = 0,
+    PerPage = 10,
+    SortOrder = SessionSortOrder.UpdatedDescending
+});
+
+Console.WriteLine($"Showing {pagedResult.Sessions.Count} of {pagedResult.TotalCount} sessions");
+if (pagedResult.HasMore)
+{
+    Console.WriteLine("More sessions available...");
+}
+```
+
+#### Creating Sessions with Metadata
+
+```csharp
+var session = await port.CreateSessionAsync("assistant", new SessionCreateOptions
+{
+    Title = "Code Review Session",
+    ResourceId = "user-123",
+    Metadata = new Dictionary<string, object>
+    {
+        ["project"] = "MyApp",
+        ["priority"] = "high"
+    }
+});
+```
+
+#### Deleting Sessions
+
+```csharp
+// Delete a session and all its messages
+await port.DeleteSessionAsync("session-id-here");
+```
+
+#### Message Pagination and Filtering
+
+```csharp
+// Get paginated history
+var history = await session.GetHistoryAsync(new HistoryOptions
+{
+    Page = 0,
+    PerPage = 20
+});
+
+// Filter by date range
+var recentHistory = await session.GetHistoryAsync(new HistoryOptions
+{
+    StartDate = DateTimeOffset.Now.AddDays(-7),
+    EndDate = DateTimeOffset.Now
+});
+
+// Filter by role
+var userMessages = await session.GetHistoryAsync(new HistoryOptions
+{
+    Role = SessionMessageRole.User
+});
+
+// Get a specific message by ID
+var message = await session.GetMessageAsync("msg-123");
+```
+
+#### Session Search
+
+```csharp
+using AI.Port.Abstractions.Search;
+
+// Configure search provider
+config.WithSearchProvider(new KeywordSearchProvider(storage));
+
+// Search within a session
+var results = await session.SearchAsync("authentication", new SearchOptions
+{
+    MaxResults = 10,
+    Role = SessionMessageRole.Assistant
+});
+
+foreach (var message in results)
+{
+    Console.WriteLine($"[{message.Timestamp}] {message.Content}");
+}
+
+// Search across all sessions for an agent
+var searchProvider = new KeywordSearchProvider(storage);
+var crossSessionResults = await searchProvider.SearchAcrossSessionsAsync(
+    agentName: "assistant",
+    query: "database migration",
+    resourceId: "user-123"  // Optional: filter by user
+);
+
+foreach (var result in crossSessionResults)
+{
+    Console.WriteLine($"Session: {result.SessionId}");
+    Console.WriteLine($"Message: {result.Message.Content}");
+}
+```
+
+#### Custom Storage Implementations
+
+Implement `ISessionStorage` to create custom storage backends:
+
+```csharp
+public class RedisSessionStorage : ISessionStorage
+{
+    public Task<SessionInfo> SaveSessionAsync(SessionInfo session, CancellationToken ct = default)
+    {
+        // Store in Redis
+    }
+    
+    public Task<SessionInfo?> GetSessionAsync(string sessionId, CancellationToken ct = default)
+    {
+        // Retrieve from Redis
+    }
+    
+    // ... implement other methods
+}
+
+// Use custom storage
+config.WithSessionStorage(new RedisSessionStorage(connectionString));
+```
+
+#### Custom Search Providers
+
+Implement `ISessionSearchProvider` for advanced search capabilities (e.g., semantic search):
+
+```csharp
+public class SemanticSearchProvider : ISessionSearchProvider
+{
+    public async Task<IReadOnlyList<SessionMessage>> SearchAsync(
+        string sessionId, 
+        string query, 
+        SearchOptions? options = null,
+        CancellationToken ct = default)
+    {
+        // Use embeddings for semantic similarity search
+        var embedding = await _embedder.EmbedAsync(query);
+        return await _vectorDb.SearchAsync(sessionId, embedding, options?.MaxResults ?? 10);
+    }
+    
+    // ... implement SearchAcrossSessionsAsync
 }
 ```
 
@@ -622,10 +802,24 @@ AI.Port.Abstractions
 ├── Authentication/
 │   ├── GitHubAuthenticationConfiguration
 │   └── BringYourOwnKeyAuthenticationConfiguration
-└── Tools/
-    ├── AIFunctionConfiguration     # AI function tools
-    ├── McpServerConfiguration      # MCP server tools
-    └── McpServerJsonConfiguration  # MCP from JSON
+├── Tools/
+│   ├── AIFunctionConfiguration     # AI function tools
+│   ├── McpServerConfiguration      # MCP server tools
+│   └── McpServerJsonConfiguration  # MCP from JSON
+├── Sessions/
+│   ├── SessionInfo            # Session metadata
+│   ├── SessionListOptions     # Filtering and pagination options
+│   ├── SessionListResult      # Paginated session list
+│   ├── HistoryOptions         # Message history filtering
+│   └── HistoryResult          # Paginated message history
+├── Storage/
+│   ├── ISessionStorage        # Storage interface
+│   ├── InMemorySessionStorage # In-memory implementation
+│   └── JsonFileSessionStorage # File-based implementation
+└── Search/
+    ├── ISessionSearchProvider # Search interface
+    ├── SearchOptions          # Search configuration
+    └── KeywordSearchProvider  # Keyword-based search
 
 AI.Port.Github.SDK
 ├── GitHubCopilotAIPortFactory     # Factory implementation

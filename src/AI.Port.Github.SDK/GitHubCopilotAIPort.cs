@@ -4,6 +4,9 @@ using AI.Port.Abstractions;
 using AI.Port.Abstractions.Agents;
 using AI.Port.Abstractions.Authentication;
 using AI.Port.Abstractions.Configuration;
+using AI.Port.Abstractions.Search;
+using AI.Port.Abstractions.Sessions;
+using AI.Port.Abstractions.Storage;
 using AI.Port.Abstractions.Tools;
 using GitHub.Copilot.SDK;
 using Microsoft.Extensions.AI;
@@ -18,12 +21,16 @@ public sealed class GitHubCopilotAIPort : IAIPort
 {
     private readonly AIPortConfiguration _configuration;
     private readonly ConcurrentDictionary<string, GitHubCopilotAgentSession> _sessions = new();
+    private readonly ISessionStorage _storage;
+    private readonly ISessionSearchProvider _searchProvider;
     private CopilotClient? _client;
     private bool _disposed;
 
     internal GitHubCopilotAIPort(AIPortConfiguration configuration)
     {
         _configuration = configuration;
+        _storage = configuration.SessionStorage ?? new InMemorySessionStorage();
+        _searchProvider = configuration.SearchProvider ?? new KeywordSearchProvider(_storage);
     }
 
     /// <inheritdoc />
@@ -379,7 +386,7 @@ public sealed class GitHubCopilotAIPort : IAIPort
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var session = await GetOrCreateSessionAsync(agentName, options.SessionId, cancellationToken);
+        var session = await GetOrCreateSessionAsync(agentName, options.SessionId, null, cancellationToken);
         return await session.SendAsync(options, cancellationToken);
     }
 
@@ -397,7 +404,7 @@ public sealed class GitHubCopilotAIPort : IAIPort
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var session = await GetOrCreateSessionAsync(agentName, options.SessionId, cancellationToken);
+        var session = await GetOrCreateSessionAsync(agentName, options.SessionId, null, cancellationToken);
 
         await foreach (var chunk in session.SendStreamingAsync(options, cancellationToken))
         {
@@ -409,10 +416,65 @@ public sealed class GitHubCopilotAIPort : IAIPort
     public async Task<IAgentSession> GetSessionAsync(string agentName, string? sessionId = null, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return await GetOrCreateSessionAsync(agentName, sessionId, cancellationToken);
+        return await GetOrCreateSessionAsync(agentName, sessionId, null, cancellationToken);
     }
 
-    private async Task<GitHubCopilotAgentSession> GetOrCreateSessionAsync(string agentName, string? sessionId, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<IAgentSession> GetSessionAsync(string agentName, SessionCreateOptions options, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return await GetOrCreateSessionAsync(agentName, null, options, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SessionListResult> ListSessionsAsync(
+        string agentName,
+        SessionListOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return await _storage.ListSessionsAsync(agentName, options, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SessionInfo?> GetSessionInfoAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return await _storage.GetSessionAsync(sessionId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // Remove from in-memory cache
+        if (_sessions.TryRemove(sessionId, out var session))
+        {
+            await session.DisposeAsync();
+        }
+
+        // Remove from storage
+        await _storage.DeleteSessionAsync(sessionId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SearchResult>> SearchSessionsAsync(
+        string agentName,
+        string query,
+        string? resourceId = null,
+        SearchOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return await _searchProvider.SearchAcrossSessionsAsync(agentName, query, resourceId, options, cancellationToken);
+    }
+
+    private async Task<GitHubCopilotAgentSession> GetOrCreateSessionAsync(
+        string agentName,
+        string? sessionId,
+        SessionCreateOptions? createOptions,
+        CancellationToken cancellationToken)
     {
         var agent = GetAgentConfiguration(agentName);
 
@@ -439,7 +501,26 @@ public sealed class GitHubCopilotAIPort : IAIPort
             copilotSession = await _client.CreateSessionAsync(sessionConfig);
         }
 
-        var session = new GitHubCopilotAgentSession(agentName, copilotSession);
+        var now = DateTimeOffset.UtcNow;
+        var metadata = createOptions?.Metadata?.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        // Create session info for storage
+        var sessionInfo = new SessionInfo
+        {
+            SessionId = copilotSession.SessionId,
+            AgentName = agentName,
+            ResourceId = createOptions?.ResourceId,
+            Title = createOptions?.Title,
+            Metadata = metadata,
+            CreatedAt = now,
+            UpdatedAt = now,
+            MessageCount = 0
+        };
+
+        // Save to storage
+        await _storage.SaveSessionAsync(sessionInfo, cancellationToken);
+
+        var session = new GitHubCopilotAgentSession(agentName, copilotSession, _storage, _searchProvider, sessionInfo);
         _sessions[session.SessionId] = session;
 
         return session;
